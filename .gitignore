@@ -1,0 +1,13 @@
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.venv/
+.venv312/
+venv/
+.env
+ecommerce.db
+test.db
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
