@@ -80,3 +80,65 @@ Seeded credentials:
 
 - The default database is SQLite for fast local setup.
 - For production, pair this with Alembic migrations, a production database, and a real payment provider.
+
+## Deployment
+
+This repo is now Docker-ready for cloud deployment.
+
+### Recommended production setup
+
+- Use a managed PostgreSQL database, not SQLite.
+- Set `DATABASE_URL` from your host's database service. The app accepts hosted `postgres://...` and `postgresql://...` URLs and normalizes them for async SQLAlchemy.
+- Set a strong `JWT_SECRET_KEY`.
+- Set `ENVIRONMENT=production`.
+- Set `CORS_ORIGINS` to your frontend domain instead of `*`.
+
+### Required environment variables
+
+- `DATABASE_URL`
+- `JWT_SECRET_KEY`
+- `ENVIRONMENT=production`
+- `INITIAL_ADMIN_EMAIL`
+- `INITIAL_ADMIN_PASSWORD`
+
+### Docker
+
+Build locally:
+
+```bash
+docker build -t fastapi-ecommerce-platform .
+```
+
+Run locally with Docker:
+
+```bash
+docker run -p 8000:8000 ^
+  -e DATABASE_URL=sqlite+aiosqlite:///./ecommerce.db ^
+  -e JWT_SECRET_KEY=change-me ^
+  -e ENVIRONMENT=production ^
+  fastapi-ecommerce-platform
+```
+
+### Railway
+
+Railway's current docs say it will build and deploy using a root-level `Dockerfile` when one is present.
+
+Typical flow:
+
+1. Create a new Railway project from your GitHub repo.
+2. Add a PostgreSQL service.
+3. Add the web service from this repo.
+4. Set `DATABASE_URL`, `JWT_SECRET_KEY`, `ENVIRONMENT`, `INITIAL_ADMIN_EMAIL`, and `INITIAL_ADMIN_PASSWORD`.
+5. Deploy and verify `/health`.
+
+### Render
+
+Render's FastAPI docs show a Python-runtime setup, but this repo is also ready to deploy as a Docker web service from GitHub.
+
+Typical flow:
+
+1. Create a PostgreSQL database.
+2. Create a new Web Service from this repo.
+3. Choose the Docker runtime.
+4. Set the same production environment variables.
+5. Set the health check path to `/health`.

@@ -1,0 +1,17 @@
+.git
+.gitignore
+.env
+.env.*
+.pytest_cache
+.ruff_cache
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.venv
+.venv312
+venv
+tests
+ecommerce.db
+test.db
+

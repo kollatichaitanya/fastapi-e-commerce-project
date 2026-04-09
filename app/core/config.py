@@ -36,8 +36,19 @@ class Settings(BaseSettings):
             return ["*"]
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
+    @property
+    def normalized_database_url(self) -> str:
+        database_url = self.database_url.strip()
+
+        if database_url.startswith("postgres://"):
+            return database_url.replace("postgres://", "postgresql+asyncpg://", 1)
+
+        if database_url.startswith("postgresql://") and "+asyncpg" not in database_url:
+            return database_url.replace("postgresql://", "postgresql+asyncpg://", 1)
+
+        return database_url
+
 
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
-
