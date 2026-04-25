@@ -19,7 +19,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(
     title=settings.app_name,
     version="0.1.0",
-    description="Advanced FastAPI e-commerce backend starter.",
+    description="Advanced FastAPI e-commerce backend starter with an AI chatbot shopping assistant.",
     lifespan=lifespan,
 )
 

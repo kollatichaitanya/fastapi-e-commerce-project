@@ -2,6 +2,8 @@ from decimal import Decimal
 
 import pytest
 
+from app.core.config import get_settings
+
 
 def as_decimal(value) -> Decimal:
     return Decimal(str(value))
@@ -17,8 +19,15 @@ async def create_admin_headers(client):
     return {"Authorization": f"Bearer {token}"}
 
 
+def disable_openai_for_tests():
+    settings = get_settings()
+    settings.openai_api_key = None
+    return settings
+
+
 @pytest.mark.asyncio
 async def test_chatbot_recommends_products_without_login(client, admin_user):
+    disable_openai_for_tests()
     admin_headers = await create_admin_headers(client)
 
     category_response = await client.post(
@@ -69,6 +78,8 @@ async def test_chatbot_recommends_products_without_login(client, admin_user):
 
     payload = chatbot_response.json()
     assert payload["intent"] == "product_search"
+    assert payload["provider"] == "fallback"
+    assert payload["model"] is None
     assert len(payload["products"]) == 2
     assert "I found 2 product(s) under USD 80.00." in payload["reply"]
     assert all(product["category_name"] == "Audio" for product in payload["products"])
@@ -77,6 +88,7 @@ async def test_chatbot_recommends_products_without_login(client, admin_user):
 
 @pytest.mark.asyncio
 async def test_chatbot_summarizes_authenticated_cart(client, admin_user):
+    disable_openai_for_tests()
     admin_headers = await create_admin_headers(client)
 
     category_response = await client.post(
@@ -131,6 +143,7 @@ async def test_chatbot_summarizes_authenticated_cart(client, admin_user):
 
     payload = chatbot_response.json()
     assert payload["intent"] == "cart_summary"
+    assert payload["provider"] == "fallback"
     assert payload["cart"]["item_count"] == 2
     assert as_decimal(payload["cart"]["subtotal"]) == Decimal("159.98")
     assert payload["cart"]["items"][0]["product_name"] == "Studio Headphones"

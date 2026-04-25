@@ -1,17 +1,19 @@
 import re
 from decimal import Decimal
 
+import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.models.cart import Cart, CartItem
 from app.models.catalog import Product
 from app.models.user import User
 from app.schemas.chatbot import (
     ChatbotCartItemSummary,
     ChatbotCartSummary,
+    ChatbotConversationMessage,
     ChatbotMessageResponse,
     ChatbotProductSuggestion,
 )
@@ -277,11 +279,11 @@ def _build_help_response() -> ChatbotMessageResponse:
     )
 
 
-async def create_chatbot_reply(
+async def _build_fallback_reply(
     session: AsyncSession,
     message: str,
     max_results: int,
-    current_user: User | None = None,
+    current_user: User | None,
 ) -> ChatbotMessageResponse:
     normalized_message = " ".join(message.split())
     lowered = normalized_message.lower()
@@ -376,3 +378,145 @@ async def create_chatbot_reply(
         )
 
     return _build_help_response()
+
+
+def _build_grounded_context(
+    message: str,
+    response: ChatbotMessageResponse,
+    current_user: User | None,
+) -> str:
+    lines = [
+        f"Customer message: {message}",
+        f"Authenticated user: {'yes' if current_user else 'no'}",
+        f"Detected intent: {response.intent}",
+        f"Fallback reply draft: {response.reply}",
+    ]
+
+    if response.cart is None:
+        lines.append("Cart summary: none")
+    else:
+        lines.extend(
+            [
+                f"Cart item count: {response.cart.item_count}",
+                f"Cart subtotal: {response.cart.currency} {response.cart.subtotal}",
+                "Cart items:",
+            ]
+        )
+        lines.extend(
+            f"- {item.product_name} x{item.quantity} | line_total={response.cart.currency} {item.line_total}"
+            for item in response.cart.items
+        )
+        if not response.cart.items:
+            lines.append("- none")
+
+    lines.append("Catalog matches:")
+    if response.products:
+        lines.extend(
+            (
+                f"- {product.name} | category={product.category_name} | price={product.currency} {product.price} "
+                f"| rating={product.rating} | inventory={product.inventory} | in_stock={product.in_stock} "
+                f"| reason={product.reason} | description={product.description or 'No description provided.'}"
+            )
+            for product in response.products
+        )
+    else:
+        lines.append("- none")
+
+    return "\n".join(lines)
+
+
+def _extract_openai_text(payload: dict) -> str | None:
+    output_text = payload.get("output_text")
+    if isinstance(output_text, str) and output_text.strip():
+        return output_text.strip()
+
+    fragments: list[str] = []
+    for item in payload.get("output", []):
+        if item.get("type") != "message":
+            continue
+        for content in item.get("content", []):
+            text_value = content.get("text")
+            if isinstance(text_value, str) and text_value.strip():
+                fragments.append(text_value.strip())
+
+    if fragments:
+        return "\n".join(fragments)
+
+    return None
+
+
+async def _generate_openai_reply(
+    message: str,
+    conversation: list[ChatbotConversationMessage],
+    response: ChatbotMessageResponse,
+    current_user: User | None,
+    settings: Settings,
+) -> str | None:
+    if not settings.openai_api_key:
+        return None
+
+    instructions = (
+        "You are ShopMate, an AI shopping assistant for an e-commerce application. "
+        "Use only the grounded context provided below. "
+        "Do not invent products, prices, cart contents, discounts, or account-specific details. "
+        "If the user is not authenticated and asks for account data, tell them to sign in. "
+        "Keep replies concise, friendly, and practical.\n\n"
+        "Grounded context:\n"
+        f"{_build_grounded_context(message, response, current_user)}"
+    )
+    input_messages = [{"role": item.role, "content": item.content} for item in conversation]
+    input_messages.append({"role": "user", "content": message})
+    request_body = {
+        "model": settings.openai_model,
+        "instructions": instructions,
+        "input": input_messages,
+        "max_output_tokens": 250,
+        "text": {"format": {"type": "text"}},
+    }
+
+    timeout = httpx.Timeout(settings.openai_timeout_seconds)
+    headers = {
+        "Authorization": f"Bearer {settings.openai_api_key}",
+        "Content-Type": "application/json",
+    }
+    url = f"{settings.openai_base_url.rstrip('/')}/responses"
+
+    try:
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            api_response = await client.post(url, headers=headers, json=request_body)
+            api_response.raise_for_status()
+    except httpx.HTTPError:
+        return None
+
+    return _extract_openai_text(api_response.json())
+
+
+async def create_chatbot_reply(
+    session: AsyncSession,
+    message: str,
+    conversation: list[ChatbotConversationMessage] | None,
+    max_results: int,
+    current_user: User | None = None,
+) -> ChatbotMessageResponse:
+    normalized_message = " ".join(message.split())
+    fallback_response = await _build_fallback_reply(
+        session=session,
+        message=normalized_message,
+        max_results=max_results,
+        current_user=current_user,
+    )
+    settings = get_settings()
+    openai_reply = await _generate_openai_reply(
+        message=normalized_message,
+        conversation=conversation or [],
+        response=fallback_response,
+        current_user=current_user,
+        settings=settings,
+    )
+
+    if openai_reply:
+        fallback_response.reply = openai_reply
+        fallback_response.provider = "openai"
+        fallback_response.model = settings.openai_model
+
+    return fallback_response

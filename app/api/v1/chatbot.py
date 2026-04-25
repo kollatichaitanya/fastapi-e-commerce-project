@@ -18,6 +18,7 @@ async def send_chatbot_message(
     return await create_chatbot_reply(
         session=session,
         message=payload.message,
+        conversation=payload.conversation,
         max_results=payload.max_results,
         current_user=current_user,
     )

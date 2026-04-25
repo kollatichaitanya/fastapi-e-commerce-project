@@ -1,4 +1,4 @@
-# FastAPI E-Commerce Platform
+# FastAPI E-Commerce Platform with AI Chatbot
 
 An advanced FastAPI starter for e-commerce backends with:
 
@@ -8,7 +8,7 @@ An advanced FastAPI starter for e-commerce backends with:
 - Cart lifecycle with stock validation
 - Coupon-aware checkout and order creation
 - Admin order management and analytics
-- Chatbot shopping assistant for catalog search and cart summaries
+- AI chatbot shopping assistant for catalog search and cart summaries
 - Async SQLAlchemy 2.0 setup
 - Seed script and end-to-end API tests
 
@@ -78,16 +78,22 @@ Seeded credentials:
 - `POST /api/v1/orders/checkout`
 - `GET /api/v1/admin/dashboard`
 
-## Chatbot assistant
+## AI chatbot assistant
 
-The app now includes a lightweight shopping assistant at `POST /api/v1/chatbot/message`.
+The app now includes a shopping assistant at `POST /api/v1/chatbot/message`.
 
 Example request:
 
 ```json
 {
   "message": "Recommend audio products under 100",
-  "max_results": 3
+  "max_results": 3,
+  "conversation": [
+    {
+      "role": "user",
+      "content": "I need something for my desk setup."
+    }
+  ]
 }
 ```
 
@@ -99,7 +105,10 @@ If you include a bearer token, the assistant can also summarize the signed-in us
 }
 ```
 
-The assistant is self-contained and uses your catalog and cart data directly, so there is no extra AI API key required.
+The assistant is grounded in your catalog and cart data.
+
+- Without `OPENAI_API_KEY`, it uses a built-in fallback engine so the feature works immediately.
+- With `OPENAI_API_KEY`, it upgrades the reply generation through the OpenAI Responses API while still using store data from your database as the source of truth.
 
 ## Notes
 
@@ -125,6 +134,13 @@ This repo is now Docker-ready for cloud deployment.
 - `ENVIRONMENT=production`
 - `INITIAL_ADMIN_EMAIL`
 - `INITIAL_ADMIN_PASSWORD`
+
+### Optional AI environment variables
+
+- `OPENAI_API_KEY`
+- `OPENAI_MODEL`
+- `OPENAI_BASE_URL`
+- `OPENAI_TIMEOUT_SECONDS`
 
 ### Docker
 

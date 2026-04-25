@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     db_echo: bool = Field(default=False, alias="DB_ECHO")
     initial_admin_email: str | None = Field(default=None, alias="INITIAL_ADMIN_EMAIL")
     initial_admin_password: str | None = Field(default=None, alias="INITIAL_ADMIN_PASSWORD")
+    openai_api_key: str | None = Field(default=None, alias="OPENAI_API_KEY")
+    openai_model: str = Field(default="gpt-5.4-mini", alias="OPENAI_MODEL")
+    openai_base_url: str = Field(default="https://api.openai.com/v1", alias="OPENAI_BASE_URL")
+    openai_timeout_seconds: int = Field(default=20, alias="OPENAI_TIMEOUT_SECONDS")
 
     model_config = SettingsConfigDict(
         env_file=".env",
