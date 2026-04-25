@@ -8,6 +8,7 @@ An advanced FastAPI starter for e-commerce backends with:
 - Cart lifecycle with stock validation
 - Coupon-aware checkout and order creation
 - Admin order management and analytics
+- Chatbot shopping assistant for catalog search and cart summaries
 - Async SQLAlchemy 2.0 setup
 - Seed script and end-to-end API tests
 
@@ -72,9 +73,33 @@ Seeded credentials:
 - `POST /api/v1/auth/register`
 - `POST /api/v1/auth/login`
 - `GET /api/v1/catalog/products`
+- `POST /api/v1/chatbot/message`
 - `POST /api/v1/cart/items`
 - `POST /api/v1/orders/checkout`
 - `GET /api/v1/admin/dashboard`
+
+## Chatbot assistant
+
+The app now includes a lightweight shopping assistant at `POST /api/v1/chatbot/message`.
+
+Example request:
+
+```json
+{
+  "message": "Recommend audio products under 100",
+  "max_results": 3
+}
+```
+
+If you include a bearer token, the assistant can also summarize the signed-in user's cart:
+
+```json
+{
+  "message": "What is in my cart?"
+}
+```
+
+The assistant is self-contained and uses your catalog and cart data directly, so there is no extra AI API key required.
 
 ## Notes
 
